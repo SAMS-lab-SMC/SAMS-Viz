@@ -35,12 +35,14 @@ a = Analysis(
     ],
     hookspath=[],
     hooksconfig={},
-    runtime_hooks=['build/vedo_hook.py'],
+    runtime_hooks=[],
     excludes=[
         #'torch.utils.tensorboard', # Blocks tensorboard logging bindings
         #'torch.distributions',     # Blocks random sampling distributions if unused
         #'torch.testing',           # Excludes massive internal unit testing frameworks
         #'scipy.spatial.tests',     # Removes test suites from heavy scipy frameworks
+        'PySide6',
+        'shiboken6',
     ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
@@ -87,8 +89,8 @@ app = BUNDLE(
     icon='/Users/lachlan/Desktop/Github/SAMS-Viz/build/Icon.icns',
     bundle_identifier='com.SAMS.Visualizer',
     info_plist={
-        'CFBundleShortVersionString': '2026.7.06',
-        'CFBundleVersion': '2026.7.06',
+        'CFBundleShortVersionString': '2026.7.20',
+        'CFBundleVersion': '2026.7.20',
         'NSPrincipalClass': 'NSApplication',
         'NSHighResolutionCapable': True,
     },
