@@ -14,7 +14,16 @@ class VisualizerCore:
             self.pi = math.pi
         
         def AngleBetween(self, v1: Vector3, v2: Vector3) -> float:
-            pass
+            dot_product = v1.x * v2.x + v1.y * v2.y + v1.z * v2.z
+            mag1 = math.sqrt(v1.x**2 + v1.y**2 + v1.z**2)
+            mag2 = math.sqrt(v2.x**2 + v2.y**2 + v2.z**2)
+            
+            if mag1 == 0 or mag2 == 0:
+                return 0.0
+            
+            cos_angle = dot_product / (mag1 * mag2)
+            cos_angle = max(-1.0, min(1.0, cos_angle))
+            return math.degrees(math.acos(cos_angle))
         
         def CrossProduct(v1, v2):
             pass
