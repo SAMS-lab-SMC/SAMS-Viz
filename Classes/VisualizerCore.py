@@ -25,12 +25,15 @@ class VisualizerCore:
             cos_angle = max(-1.0, min(1.0, cos_angle))
             return math.degrees(math.acos(cos_angle))
         
-        def CrossProduct(self, v1: Vector3, v2: Vector3):            
+        def DotProduct(self, v1: Vector3, v2: Vector3) -> float:
+            return v1.x * v2.x + v1.y * v2.y + v1.z * v2.z
+        
+        def CrossProduct(self, v1: Vector3, v2: Vector3) -> Vector3:            
             return Vector3((v1.y * v2.z) - (v1.z * v2.y),
                            (v1.z * v2.x) - (v1.x * v2.z),
                            (v1.x * v2.y) - (v1.y * v2.x));
         
-        def VectorDifference(self, v1: Vector3, v2: Vector3):
+        def VectorDifference(self, v1: Vector3, v2: Vector3) -> Vector3:
             return Vector3(v2.x - v1.x, v2.y - v1.y, v2.z - v1.z)
         
     class Color:
