@@ -69,8 +69,34 @@ class VisualizerCore:
                         (0.66, Color.FromHex("008EE1")),
                         (1, Color.FromHex("FFFFFF")),
                     ]
-                    pass
-            
+                case ColorMode.Greyscale:
+                    gradient_stops = [
+                        (0.00, Color.FromHex("000000")),
+                        (1, Color.FromHex("FFFFFF")),
+                    ]
+                case ColorMode.RGProtanopia:
+                    gradient_stops = [
+                        (0.00, Color.FromHex("FF0000")),
+                        (0.22, Color.FromHex("4AD5FF")),
+                        (0.33, Color.FromHex("00A93E")),
+                        (0.49, Color.FromHex("FFEF08")),
+                        (0.66, Color.FromHex("008EE1")),
+                        (1, Color.FromHex("FFFFFF")),
+                    ]
+                case ColorMode.GRDeuteranopia:
+                    gradient_stops = [
+                        (0.00, Color.FromHex("FF0000")),
+                        (0.33, Color.FromHex("008EE1")),
+                        (0.66, Color.FromHex("DD3F96")),
+                        (1, Color.FromHex("FFFFFF")),
+                    ]
+                case ColorMode.GRDeuteranopia:
+                    gradient_stops = [
+                        (0.00, Color.FromHex("FF0000")),
+                        (0.33, Color.FromHex("008EE1")),
+                        (0.66, Color.FromHex("DD3F96")),
+                        (1, Color.FromHex("FFFFFF")),
+                    ]
             palette = []
             
             for i in range(n_Colors):
