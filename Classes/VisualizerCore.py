@@ -9,7 +9,7 @@ from Classes.VizTypes import *
 from PyQt6.QtGui import QSurfaceFormat
 from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
 from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
+from PyQt6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon, QFileDialog
 
 # Import UI Manager AFTER format is set
 from Classes.UIManager import UIManager
@@ -42,9 +42,36 @@ class VisualizerCore:
         self.Math = self.Math()
         self.Color = self.Color()
         self.Notification = self.Notification(self)
+        self.File = self.File()  # Inject the new File submodule
         
         # 5. Instantiate the UI manager
         self.UI = UIManager(self)
+
+    class File:
+        def PromptFile(self, extensions: list[str] = None, limit: int = 1) -> list[str]:
+            """
+            Opens a native OS file dialog. 
+            Returns a list of absolute file paths, or an empty list if cancelled.
+            """
+            dialog = QFileDialog()
+            
+            # Set mode based on limit
+            if limit == 1:
+                dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
+            else:
+                dialog.setFileMode(QFileDialog.FileMode.ExistingFiles)
+
+            # Build extension filters (e.g. "STL Files (*.stl)")
+            if extensions:
+                filters = " ".join([f"*.{ext.lower()}" for ext in extensions])
+                dialog.setNameFilter(f"Supported Models ({filters});;All Files (*)")
+
+            if dialog.exec():
+                selected = dialog.selectedFiles()
+                if limit > 0:
+                    return selected[:limit]
+                return selected
+            return []
 
     class Math:
         pi: float
@@ -121,3 +148,16 @@ class VisualizerCore:
             # CRITICAL MACOS FIX: QSystemTrayIcon.showMessage hangs unpackaged Python apps.
             # Reroute to console until the app is packaged into a .app bundle.
             print(f"[{level.upper()}] {title}: {message}")
+
+        def error_dialog(self, title: str, message: str, details: str | None = None, parent=None):
+            msg_box = QMessageBox(parent)
+            msg_box.setIcon(QMessageBox.Icon.Critical)
+            msg_box.setWindowTitle(title)
+            msg_box.setText(message)
+            if details:
+                msg_box.setDetailedText(details)
+            msg_box.setStandardButtons(QMessageBox.StandardButton.Ok)
+            return msg_box.exec()
+
+        def __call__(self, title: str, message: str, level: str = "info"):
+            self.show(title, message, level)
