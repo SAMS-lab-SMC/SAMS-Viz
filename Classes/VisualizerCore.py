@@ -145,6 +145,7 @@ class VisualizerCore:
             icon_map = {"info": QSystemTrayIcon.MessageIcon.Information, "warning": QSystemTrayIcon.MessageIcon.Warning, "error": QSystemTrayIcon.MessageIcon.Critical}
             icon = icon_map.get(level.lower(), QSystemTrayIcon.MessageIcon.Information)
             
+            
             # CRITICAL MACOS FIX: QSystemTrayIcon.showMessage hangs unpackaged Python apps.
             # Reroute to console until the app is packaged into a .app bundle.
             print(f"[{level.upper()}] {title}: {message}")
