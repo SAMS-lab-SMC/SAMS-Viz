@@ -1,11 +1,10 @@
-# main.py
 import importlib
 import pkgutil
 import plugins
 import builtins
+import sys
 
 from Classes.VisualizerCore import VisualizerCore
-from Classes.UIManager import UIManager
 
 def discover_plugins(package):
     discovered = {}
@@ -26,9 +25,13 @@ def discover_plugins(package):
     return discovered
 
 if __name__ == "__main__":
+    # 1. Initialize core and UI on the main thread
     builtins.Visualizer = VisualizerCore()
-    builtins.UICore = UIManager()
     
+    # 2. Load plugins (plugins will use builtins.Visualizer.UI to inject tabs during import)
     loaded = discover_plugins(plugins)
     for name, info in loaded.items():
         print(f"Loaded: {name} -> {info['manifest']}")
+        
+    # 3. Start the blocking Qt event loop on the main thread
+    sys.exit(builtins.Visualizer.app.exec())
