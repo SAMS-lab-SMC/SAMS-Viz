@@ -1,18 +1,20 @@
 import math
 import sys
+import shlex
 from Classes.VizTypes import *
+import SAMS.Mesh
 
 # =========================================================================
 # CRITICAL MACOS FIX: Import QSurfaceFormat and QVTKRenderWindowInteractor
 # to set the OpenGL format BEFORE QApplication is created.
 # =========================================================================
-from PyQt6.QtGui import QSurfaceFormat
+from PyQt6.QtGui import QSurfaceFormat, QIcon
 from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
-from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon, QFileDialog
 
 # Import UI Manager AFTER format is set
 from Classes.UIManager import UIManager
+
 
 class VisualizerCore:
     def __init__(self):
@@ -38,15 +40,165 @@ class VisualizerCore:
         self.tray_icon.show()
         self.app.processEvents()
 
-        # 4. Initialize sub-modules
+        # 4. Storage & Command Registries
+        self.objects = []
+        self.command_registry = {}  # Key: (identifier, cmd_name)
+
+        # 5. Initialize sub-modules
         self.Math = self.Math()
         self.Color = self.Color()
         self.Notification = self.Notification(self)
-        self.File = self.File()  # Inject the new File submodule
+        self.File = self.File()
         
-        # 5. Instantiate the UI manager
+        # 6. Instantiate the UI manager
         self.UI = UIManager(self)
 
+    # =========================================================================
+    # OBJECT MANAGEMENT
+    # =========================================================================
+    def add_object(self, mesh, name: str = "Object", reset_camera: bool = False):
+        """Stores the 3D mesh in core and reflects it in the UI and Viewport."""
+        obj_record = {
+            "name": name,
+            "mesh": mesh,
+            "visible": True
+        }
+        self.objects.append(obj_record)
+        self.UI.add_mesh(mesh, reset_camera=reset_camera, name=name, obj_record=obj_record)
+        SAMS.Mesh.Mesh(FilePath="")
+        return obj_record
+
+    def remove_object(self, obj_record):
+        """Removes the mesh record from core, UI, and viewport."""
+        if obj_record in self.objects:
+            self.objects.remove(obj_record)
+            self.UI.remove_mesh(obj_record["mesh"])
+
+    def clear_objects(self):
+        """Clears all objects from core and UI."""
+        self.objects.clear()
+        self.UI.clear()
+
+    # =========================================================================
+    # PLUGIN & CONSOLE COMMAND REGISTRY
+    # =========================================================================
+    def register_plugin(self, module, manifest: dict):
+        """Indexes console commands in format: <identifier> <command> <params>."""
+        if not manifest or "ConsoleCommands" not in manifest:
+            return
+
+        identifier = manifest.get("ConsoleIdentifier", "").strip().lower()
+        commands = manifest.get("ConsoleCommands", {})
+
+        for cmd_name, cmd_meta in commands.items():
+            params_raw = cmd_meta.get("Params", [])
+            param_hints = []
+            param_spec = []
+
+            for p in params_raw:
+                p_items = list(p) if isinstance(p, (set, tuple, list)) else []
+                p_name = "param"
+                p_type = "any"
+                p_required = False
+
+                for item in p_items:
+                    if isinstance(item, str):
+                        p_name = item
+                    elif isinstance(item, type):
+                        p_type = item.__name__
+                    elif isinstance(item, bool):
+                        p_required = item
+
+                param_spec.append({"name": p_name, "type": p_type, "required": p_required})
+
+                if p_required:
+                    param_hints.append(f"<{p_name}:{p_type}>")
+                else:
+                    param_hints.append(f"[{p_name}:{p_type}]")
+
+            hint_str = " ".join(param_hints)
+            cmd_full = f"{identifier} {cmd_name}".strip()
+            display_text = f"{cmd_full} {hint_str}".strip()
+
+            self.command_registry[(identifier, cmd_name.lower())] = {
+                "module": module,
+                "meta": cmd_meta,
+                "identifier": identifier,
+                "command": cmd_name,
+                "params": param_spec,
+                "command_base": cmd_full,
+                "display": display_text
+            }
+
+        # Update autocomplete in UI
+        suggestions = [entry["display"] for entry in self.command_registry.values()]
+        self.UI.update_command_completer(suggestions)
+
+    def execute_command(self, raw_input: str) -> bool:
+        """
+        Parses commands like: test cube color:"red" size:2.5
+        and dispatches to the corresponding plugin's console_command method.
+        """
+        try:
+            tokens = shlex.split(raw_input)
+        except ValueError as err:
+            self.UI.log(f"Syntax error in command: {err}")
+            return True
+
+        if len(tokens) < 2:
+            return False
+
+        ident, cmd = tokens[0].lower(), tokens[1].lower()
+        key = (ident, cmd)
+
+        if key not in self.command_registry:
+            return False
+
+        reg = self.command_registry[key]
+        mod = reg["module"]
+
+        kwargs = {}
+        positional = []
+
+        for token in tokens[2:]:
+            if ":" in token:
+                k, v = token.split(":", 1)
+                if v.lower() == "true":
+                    v = True
+                elif v.lower() == "false":
+                    v = False
+                else:
+                    try:
+                        v = int(v)
+                    except ValueError:
+                        try:
+                            v = float(v)
+                        except ValueError:
+                            pass
+                kwargs[k] = v
+            else:
+                positional.append(token)
+
+        # Check required parameters
+        for spec in reg["params"]:
+            if spec["required"] and spec["name"] not in kwargs:
+                self.UI.log(f"Error: Missing required parameter '{spec['name']}'")
+                self.UI.log(f"Usage: {reg['display']}")
+                return True
+
+        # Call plugin console handler
+        if hasattr(mod, "console_command"):
+            try:
+                mod.console_command(reg["command"], kwargs if kwargs else positional)
+            except TypeError:
+                mod.console_command(reg["command"], positional)
+            return True
+
+        return False
+
+    # =========================================================================
+    # CORE SUB-MODULES
+    # =========================================================================
     class File:
         def PromptFile(self, extensions: list[str] = None, limit: int = 1) -> list[str]:
             """
@@ -55,13 +207,11 @@ class VisualizerCore:
             """
             dialog = QFileDialog()
             
-            # Set mode based on limit
             if limit == 1:
                 dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
             else:
                 dialog.setFileMode(QFileDialog.FileMode.ExistingFiles)
 
-            # Build extension filters (e.g. "STL Files (*.stl)")
             if extensions:
                 filters = " ".join([f"*.{ext.lower()}" for ext in extensions])
                 dialog.setNameFilter(f"Supported Models ({filters});;All Files (*)")
@@ -142,12 +292,6 @@ class VisualizerCore:
             self.Core = Core
 
         def show(self, title: str, message: str, level: str = "info", duration_ms: int = 5000):
-            icon_map = {"info": QSystemTrayIcon.MessageIcon.Information, "warning": QSystemTrayIcon.MessageIcon.Warning, "error": QSystemTrayIcon.MessageIcon.Critical}
-            icon = icon_map.get(level.lower(), QSystemTrayIcon.MessageIcon.Information)
-            
-            
-            # CRITICAL MACOS FIX: QSystemTrayIcon.showMessage hangs unpackaged Python apps.
-            # Reroute to console until the app is packaged into a .app bundle.
             print(f"[{level.upper()}] {title}: {message}")
 
         def error_dialog(self, title: str, message: str, details: str | None = None, parent=None):

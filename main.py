@@ -6,6 +6,7 @@ import sys
 
 from Classes.VisualizerCore import VisualizerCore
 
+
 def discover_plugins(package):
     discovered = {}
     
@@ -24,14 +25,16 @@ def discover_plugins(package):
         
     return discovered
 
+
 if __name__ == "__main__":
     # 1. Initialize core and UI on the main thread
     builtins.Visualizer = VisualizerCore()
     
-    # 2. Load plugins (plugins will use builtins.Visualizer.UI to inject tabs during import)
+    # 2. Discover plugins and register them with core
     loaded = discover_plugins(plugins)
     for name, info in loaded.items():
-        print(f"Loaded: {name} -> {info['manifest']}")
+        builtins.Visualizer.register_plugin(info["module"], info["manifest"])
+        # print(f"Loaded: {name} -> {info['manifest']}")
         
     # 3. Start the blocking Qt event loop on the main thread
     sys.exit(builtins.Visualizer.app.exec())
