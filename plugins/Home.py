@@ -1,16 +1,27 @@
 import builtins
-import os
+import numpy as np
+import vtk
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QPushButton, QLabel, 
-    QFrame, QComboBox, QCheckBox
+    QColorDialog, QFrame, QComboBox, QTextEdit, QCheckBox
 )
 from PyQt6.QtCore import Qt, QObject, QEvent
+from PyQt6.QtGui import QColor, QFont
 import vedo
-import vtk
+import os
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..Classes.VisualizerCore import VisualizerCore
+    from ..Classes.UIManager import UIManager
+    Visualizer: VisualizerCore = None
+    UICore: UIManager = None
+
 
 MANIFEST = {
     "Name": "Home",
-    "Version": "2026-Oct-05",
+    "Version": "2026-Nov-05",
     "Description": "Main interface for importing STL files and configuring render view styles.",
     "Type": "Plugin",
     "AuthorIdentifier": "SAMS",
@@ -28,7 +39,7 @@ RENDER_MODES = [
 plugin_widget = QWidget()
 layout = QVBoxLayout(plugin_widget)
 layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-layout.setSpacing(6)
+layout.setSpacing(9)
 
 # File Selection
 btn_select = QPushButton("Select STL File")
@@ -116,10 +127,10 @@ def apply_render_mode_to_mesh(mesh, mode_name: str):
 
 def apply_active_render_mode():
     mode_name = combo_render_mode.currentText()
-    if hasattr(builtins.Visualizer, "objects"):
-        for record in builtins.Visualizer.objects:
+    if hasattr(Visualizer, "objects"):
+        for record in Visualizer.objects:
             apply_render_mode_to_mesh(record.get("mesh"), mode_name)
-    builtins.Visualizer.UI.vtkWidget.GetRenderWindow().Render()
+    Visualizer.UI.vtkWidget.GetRenderWindow().Render()
 
 def on_render_mode_changed(index: int):
     apply_active_render_mode()
@@ -129,35 +140,12 @@ def cycle_render_mode():
     combo_render_mode.setCurrentIndex(next_idx)
 
 def on_toggle_axis(checked: bool):
-    builtins.Visualizer.UI.set_axes_visible(checked)
+    Visualizer.UI.set_axes_visible(checked)
 
 
-# =========================================================================
-# Tab Key Event Filter
-# =========================================================================
-class TabKeyFilter(QObject):
-    def eventFilter(self, watched, event):
-        if event.type() == QEvent.Type.KeyPress and event.key() == Qt.Key.Key_Tab:
-            focus_widget = builtins.Visualizer.app.focusWidget()
-            if focus_widget in (
-                builtins.Visualizer.UI.input_console, 
-                builtins.Visualizer.UI.output_console
-            ):
-                return False
-            cycle_render_mode()
-            return True
-        return super().eventFilter(watched, event)
-
-tab_filter = TabKeyFilter(plugin_widget)
-builtins.Visualizer.UI.window.installEventFilter(tab_filter)
-
-
-# =========================================================================
-# File Import Behaviors
-# =========================================================================
 def on_select_click():
     global active_file_path
-    paths = builtins.Visualizer.File.PromptFile(extensions=["STL"], limit=1)
+    paths = Visualizer.File.PromptFile(extensions=["STL"], limit=1)
     if paths:
         active_file_path = paths[0]
         filename = os.path.basename(active_file_path)
@@ -186,18 +174,18 @@ def on_import_click():
         lbl_stats.setText(f"Faces: {faces:,}\nVertices: {vertices:,}\nEdges: {edges:,}")
 
         filename = os.path.basename(active_file_path)
-        builtins.Visualizer.add_object(mesh, name=filename, reset_camera=True)
+        Visualizer.add_object(active_file_path, mesh, name=filename, reset_camera=True)
         
         # Ensure axis reflects state
-        builtins.Visualizer.UI.set_axes_visible(chk_axis.isChecked())
+        Visualizer.UI.set_axes_visible(chk_axis.isChecked())
 
-        builtins.Visualizer.Notification.show(
+        Visualizer.Notification.show(
             "Import Successful", 
             f"Successfully loaded {filename}.", 
             level="info"
         )
     except Exception as e:
-        builtins.Visualizer.Notification.error_dialog(
+        Visualizer.Notification.error_dialog(
             "Import Failed", 
             "An error occurred while trying to parse the STL file.", 
             details=str(e)
@@ -208,4 +196,4 @@ btn_import.clicked.connect(on_import_click)
 chk_axis.toggled.connect(on_toggle_axis)
 combo_render_mode.currentIndexChanged.connect(on_render_mode_changed)
 
-builtins.Visualizer.UI.register_sidebar_tab(MANIFEST["Name"], plugin_widget)
+Visualizer.UI.register_sidebar_tab(MANIFEST["Name"], plugin_widget)

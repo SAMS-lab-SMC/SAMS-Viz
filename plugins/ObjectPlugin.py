@@ -9,9 +9,18 @@ from PyQt6.QtCore import Qt, QObject, QEvent
 from PyQt6.QtGui import QColor, QFont
 import vedo
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..Classes.VisualizerCore import VisualizerCore
+    from ..Classes.UIManager import UIManager
+    Visualizer: VisualizerCore = None
+    UICore: UIManager = None
+
+
 MANIFEST = {
     "Name": "Object",
-    "Version": "2026-Oct-05",
+    "Version": "2026-Nov-05",
     "Description": "Inspect object, vertex, and face properties, with interactive picking, multi-selection, and coloring.",
     "Type": "Plugin",
     "AuthorIdentifier": "SAMS",
@@ -37,7 +46,7 @@ cell_picker.SetTolerance(0.005)
 plugin_widget = QWidget()
 layout = QVBoxLayout(plugin_widget)
 layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-layout.setSpacing(6)
+layout.setSpacing(9)
 
 def _make_divider():
     line = QFrame()
@@ -106,14 +115,14 @@ layout.addStretch()
 def clear_inspect_overlays():
     """Removes all highlight line actors without touching mesh geometry."""
     global highlight_actors
-    plt = builtins.Visualizer.UI.plt
+    plt = Visualizer.UI.plt
     for actor in highlight_actors:
         try:
             plt.remove(actor)
         except Exception:
             pass
     highlight_actors.clear()
-    builtins.Visualizer.UI.vtkWidget.GetRenderWindow().Render()
+    Visualizer.UI.vtkWidget.GetRenderWindow().Render()
 
 def _add_line_highlight(start_points, end_points):
     """
@@ -123,7 +132,7 @@ def _add_line_highlight(start_points, end_points):
     global highlight_actors
     if not start_points or not end_points:
         return
-    plt = builtins.Visualizer.UI.plt
+    plt = Visualizer.UI.plt
     lines = vedo.Lines(start_points, end_points, c="gold", lw=4)
     lines.lighting("off")
     plt.add(lines)
@@ -164,11 +173,11 @@ def update_object_display():
         box = mesh.box().wireframe(True).c("gold")
         box.properties.SetLineWidth(2.5)
         box.lighting("off")
-        builtins.Visualizer.UI.plt.add(box)
+        Visualizer.UI.plt.add(box)
         highlight_actors.append(box)
 
     txt_info.setText("\n".join(info_lines))
-    builtins.Visualizer.UI.vtkWidget.GetRenderWindow().Render()
+    Visualizer.UI.vtkWidget.GetRenderWindow().Render()
 
 def update_face_display():
     """Highlights face boundaries using 1D lines without surface re-extraction."""
@@ -245,7 +254,7 @@ def update_face_display():
             f"Face IDs:       {sorted(face_list)[:20]}{'...' if len(face_list) > 20 else ''}"
         )
 
-    builtins.Visualizer.UI.vtkWidget.GetRenderWindow().Render()
+    Visualizer.UI.vtkWidget.GetRenderWindow().Render()
 
 def update_vertex_display():
     """Highlights edges radiating from selected vertices using 1D gold lines."""
@@ -322,7 +331,7 @@ def update_vertex_display():
             f"Vertex IDs:     {sorted(vert_list)[:20]}{'...' if len(vert_list) > 20 else ''}"
         )
 
-    builtins.Visualizer.UI.vtkWidget.GetRenderWindow().Render()
+    Visualizer.UI.vtkWidget.GetRenderWindow().Render()
 
 
 # =========================================================================
@@ -333,7 +342,7 @@ def _on_interactor_click(interactor, event):
     global selected_cell_ids, selected_vertex_ids, current_inspect_mode
 
     click_pos = interactor.GetEventPosition()
-    renderer = builtins.Visualizer.UI.plt.renderer
+    renderer = Visualizer.UI.plt.renderer
     is_cmd_pressed = bool(interactor.GetControlKey())
 
     cell_picker.Pick(click_pos[0], click_pos[1], 0, renderer)
@@ -344,8 +353,8 @@ def _on_interactor_click(interactor, event):
 
     clicked_mesh = None
     clicked_name = "Object"
-    if hasattr(builtins.Visualizer, "objects"):
-        for rec in builtins.Visualizer.objects:
+    if hasattr(Visualizer, "objects"):
+        for rec in Visualizer.objects:
             m = rec.get("mesh")
             if m and hasattr(m, "actor") and m.actor == picked_actor:
                 clicked_mesh = m
@@ -410,7 +419,7 @@ def _on_interactor_click(interactor, event):
 
             update_vertex_display()
 
-interactor = builtins.Visualizer.UI.vtkWidget.GetRenderWindow().GetInteractor()
+interactor = Visualizer.UI.vtkWidget.GetRenderWindow().GetInteractor()
 interactor.AddObserver("LeftButtonPressEvent", _on_interactor_click, 1.0)
 
 
@@ -437,10 +446,10 @@ class KeyPressFilter(QObject):
     def eventFilter(self, watched, event):
         if event.type() == QEvent.Type.KeyPress:
             if event.key() == Qt.Key.Key_M:
-                focus_widget = builtins.Visualizer.app.focusWidget()
+                focus_widget = Visualizer.app.focusWidget()
                 if focus_widget in (
-                    builtins.Visualizer.UI.input_console, 
-                    builtins.Visualizer.UI.output_console
+                    Visualizer.UI.input_console, 
+                    Visualizer.UI.output_console
                 ):
                     return False
                 cycle_inspect_mode()
@@ -448,7 +457,7 @@ class KeyPressFilter(QObject):
         return super().eventFilter(watched, event)
 
 key_filter = KeyPressFilter(plugin_widget)
-builtins.Visualizer.UI.window.installEventFilter(key_filter)
+Visualizer.UI.window.installEventFilter(key_filter)
 
 
 # =========================================================================
@@ -499,7 +508,7 @@ def on_change_mesh_color():
             m.dataset.GetCellData().SetScalars(None)
             m.actor.GetMapper().ScalarVisibilityOff()
             m.c((r, g, b))
-        builtins.Visualizer.UI.vtkWidget.GetRenderWindow().Render()
+        Visualizer.UI.vtkWidget.GetRenderWindow().Render()
 
 def pick_face_paint_color():
     global active_face_color
@@ -517,7 +526,7 @@ def pick_face_paint_color():
 def apply_color_to_selection():
     global selected_mesh, selected_cell_ids, active_face_color
     if not selected_mesh or not selected_cell_ids:
-        builtins.Visualizer.UI.log("No faces selected to color. Select face(s) in Face mode first.")
+        Visualizer.UI.log("No faces selected to color. Select face(s) in Face mode first.")
         return
 
     scalars = _ensure_mesh_cell_colors(selected_mesh)
@@ -534,7 +543,7 @@ def apply_color_to_selection():
     selected_mesh.actor.GetMapper().Modified()
 
     clear_inspect_overlays()
-    builtins.Visualizer.UI.log(f"Colored {len(selected_cell_ids)} face(s).")
+    Visualizer.UI.log(f"Colored {len(selected_cell_ids)} face(s).")
     selected_cell_ids.clear()
     update_face_display()
 
@@ -547,8 +556,8 @@ def reset_all_faces():
     selected_mesh.c(selected_mesh.color())
     selected_cell_ids.clear()
     clear_inspect_overlays()
-    builtins.Visualizer.UI.vtkWidget.GetRenderWindow().Render()
-    builtins.Visualizer.UI.log("Reset all face colors.")
+    Visualizer.UI.vtkWidget.GetRenderWindow().Render()
+    Visualizer.UI.log("Reset all face colors.")
 
 def clear_all_selection():
     global selected_objects, selected_cell_ids, selected_vertex_ids
@@ -561,7 +570,7 @@ def clear_all_selection():
 def update_selection_from_tree(item=None, column=0):
     global selected_mesh, selected_mesh_name, selected_objects
     if not item:
-        item = builtins.Visualizer.UI.tree_widget.currentItem()
+        item = Visualizer.UI.tree_widget.currentItem()
     if not item:
         return
 
@@ -583,7 +592,7 @@ def update_selection_from_tree(item=None, column=0):
     elif current_inspect_mode == "Vertex":
         update_vertex_display()
 
-    builtins.Visualizer.UI.switch_plugin("Object")
+    # Visualizer.UI.switch_plugin("Object")
 
 
 # Connect signals
@@ -594,8 +603,8 @@ btn_apply_face_color.clicked.connect(apply_color_to_selection)
 btn_clear_selection.clicked.connect(clear_all_selection)
 btn_reset_faces.clicked.connect(reset_all_faces)
 
-builtins.Visualizer.UI.tree_widget.itemClicked.connect(update_selection_from_tree)
-builtins.Visualizer.UI.tree_widget.itemSelectionChanged.connect(update_selection_from_tree)
+Visualizer.UI.tree_widget.itemClicked.connect(update_selection_from_tree)
+Visualizer.UI.tree_widget.itemSelectionChanged.connect(update_selection_from_tree)
 
 # Register the plugin tab
-builtins.Visualizer.UI.register_sidebar_tab(MANIFEST["Name"], plugin_widget)
+Visualizer.UI.register_sidebar_tab(MANIFEST["Name"], plugin_widget)

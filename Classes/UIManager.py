@@ -79,7 +79,7 @@ class UIManager:
         
         self.window = QMainWindow()
         self.window.setWindowTitle("SAMS Viz")
-        self.window.resize(1320, 720)
+        self.window.resize(1600, 720)
 
         self.central_widget = QWidget(self.window)
         self.root_layout = QVBoxLayout(self.central_widget)

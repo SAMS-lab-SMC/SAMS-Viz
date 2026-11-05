@@ -355,6 +355,13 @@ class Mesh:
             return shells
 
     def checkForVoid(self) -> List["Shell"]:
+        if Core == "meshcore_fast":
+            cpp_voids = self._core.checkForVoid()
+            voids = []
+            for cpp_s in cpp_voids:
+                faces = [self.Faces[fid] for fid in cpp_s.FaceIds]
+                voids.append(Shell(Id=cpp_s.Id, Faces=faces, _cpp_shell=cpp_s, Mesh=self))
+            return voids
         shells = self.split()
         return [shell for shell in shells if shell.getVolume() < 0.0]
 

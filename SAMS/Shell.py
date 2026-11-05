@@ -50,9 +50,18 @@ class Shell:
 
     @property
     def FaceIds(self) -> list[int]:
-        if self._cpp_shell is not None:
-            return list(self._cpp_shell.FaceIds)
-        return [f.Id for f in self.Faces]
+        if self._cpp_shell is not None and self.Mesh is not None:
+            v_seen = set()
+            e_seen = set()
+            for face in self.Faces:
+                for v in face.Vertices:
+                    if v.Id not in v_seen:
+                        self.Vertices.append(v)
+                        v_seen.add(v.Id)
+                for e in face.Edges:
+                    if e.Id not in e_seen:
+                        self.Edges.append(e)
+                        e_seen.add(e.Id)
 
     def getVolume(self) -> float:
         """

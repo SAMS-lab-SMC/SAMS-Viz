@@ -3,18 +3,22 @@ import sys
 import shlex
 from Classes.VizTypes import *
 import SAMS.Mesh
+import random
+from PyQt6.QtCore import Qt
 
-# =========================================================================
+# Gemini:
 # CRITICAL MACOS FIX: Import QSurfaceFormat and QVTKRenderWindowInteractor
 # to set the OpenGL format BEFORE QApplication is created.
-# =========================================================================
+
 from PyQt6.QtGui import QSurfaceFormat, QIcon
 from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
 from PyQt6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon, QFileDialog
 
+# Gemini:
 # Import UI Manager AFTER format is set
 from Classes.UIManager import UIManager
 
+# Visualizer
 
 class VisualizerCore:
     def __init__(self):
@@ -31,41 +35,46 @@ class VisualizerCore:
         self.app = QApplication.instance() or QApplication(sys.argv)
         self.app.setApplicationName("SAMS-Viz")
         self.app.setApplicationDisplayName("SAMS-Viz")
+        self.app.setWindowIcon(QIcon("Icon.png"))
         self.app.setQuitOnLastWindowClosed(True)
 
-        # 3. Setup Tray Icon directly
-        tray_icon = QIcon("Icon.png")
-        self.tray_icon = QSystemTrayIcon(tray_icon, self.app)
-        self.tray_icon.setVisible(True)
-        self.tray_icon.show()
-        self.app.processEvents()
-
-        # 4. Storage & Command Registries
+        # 3. Storage & Command Registries
         self.objects = []
         self.command_registry = {}  # Key: (identifier, cmd_name)
 
-        # 5. Initialize sub-modules
+        # 4. Initialize sub-modules
         self.Math = self.Math()
         self.Color = self.Color()
         self.Notification = self.Notification(self)
         self.File = self.File()
         
-        # 6. Instantiate the UI manager
+        # 5. Instantiate the UI manager
         self.UI = UIManager(self)
+        
+        # Finish this
+        core = SAMS.Mesh.Core
+        coreStr = "Python (slow)"
+        
+        if core == "meshcore_fast":
+            coreStr = "C++ (fast)"
 
-    # =========================================================================
-    # OBJECT MANAGEMENT
-    # =========================================================================
-    def add_object(self, mesh, name: str = "Object", reset_camera: bool = False):
-        """Stores the 3D mesh in core and reflects it in the UI and Viewport."""
+        self.UI.log(f"SAMS Mesh Core: {coreStr}")
+
+# Object functions
+
+    def add_object(self, file_path: str, vedo_mesh, name: str = "Object", reset_camera: bool = False):
+        sams_mesh = SAMS.Mesh.Mesh(FilePath=file_path)
+        
         obj_record = {
             "name": name,
-            "mesh": mesh,
+            "mesh": vedo_mesh,
+            "sams_mesh": sams_mesh,
+            "facet_graph": None,
+            "surface_graph": None,
             "visible": True
         }
         self.objects.append(obj_record)
-        self.UI.add_mesh(mesh, reset_camera=reset_camera, name=name, obj_record=obj_record)
-        SAMS.Mesh.Mesh(FilePath="")
+        self.UI.add_mesh(vedo_mesh, reset_camera=reset_camera, name=name, obj_record=obj_record)
         return obj_record
 
     def remove_object(self, obj_record):
@@ -78,10 +87,20 @@ class VisualizerCore:
         """Clears all objects from core and UI."""
         self.objects.clear()
         self.UI.clear()
+        
+    def get_current_selected(self):
+        """Get the currently selected object in the workspace tree"""
+        item = self.UI.tree_widget.currentItem()
+        
+        if not item: 
+            return None
+        rec = item.data(0, Qt.ItemDataRole.UserRole)
+        if isinstance(rec, dict) and "sams_mesh" in rec:
+            return rec
+        return None
 
-    # =========================================================================
-    # PLUGIN & CONSOLE COMMAND REGISTRY
-    # =========================================================================
+# Plugin Functions
+   
     def register_plugin(self, module, manifest: dict):
         """Indexes console commands in format: <identifier> <command> <params>."""
         if not manifest or "ConsoleCommands" not in manifest:
@@ -196,9 +215,10 @@ class VisualizerCore:
 
         return False
 
-    # =========================================================================
-    # CORE SUB-MODULES
-    # =========================================================================
+# Submodules
+
+# Visualizer.File
+
     class File:
         def PromptFile(self, extensions: list[str] = None, limit: int = 1) -> list[str]:
             """
@@ -222,6 +242,8 @@ class VisualizerCore:
                     return selected[:limit]
                 return selected
             return []
+
+# Visualizer.Math
 
     class Math:
         pi: float
@@ -247,13 +269,15 @@ class VisualizerCore:
         def VectorDifference(self, v1: Vector3, v2: Vector3) -> Vector3:
             return Vector3(v2.x - v1.x, v2.y - v1.y, v2.z - v1.z)
         
+# Visualizer.Color
+
     class Color:
         ActiveColorMode: "ColorMode"
 
         def __init__(self):
             self.ActiveColorMode = ColorMode.Original
 
-        def GeneratePalette(self, n_Colors: int, Seed=-1) -> list[Color]:
+        def GeneratePalette(self, n_Colors: int, Shuffle=True) -> list[Color]:
             gradient_stops = []
             match self.ActiveColorMode:
                 case ColorMode.Original:
@@ -285,8 +309,13 @@ class VisualizerCore:
                         
                         palette.append(Color(r, g, b, a))
                         break
+            if Shuffle:
+                random.shuffle(palette)
+            
             return palette
-        
+
+# Visualizer.Notificaiton
+
     class Notification:
         def __init__(self, Core):
             self.Core = Core
