@@ -2,3 +2,7 @@
 /build/main
 /dist
 *.pyc
+.DS_Store
+Classes/.DS_Store
+plugins/.DS_Store
+SAMS/.DS_Store
