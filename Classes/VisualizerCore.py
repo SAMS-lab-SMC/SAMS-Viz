@@ -6,30 +6,24 @@ import SAMS.Mesh
 import random
 from PyQt6.QtCore import Qt
 
-# Gemini:
-# CRITICAL MACOS FIX: Import QSurfaceFormat and QVTKRenderWindowInteractor
-# to set the OpenGL format BEFORE QApplication is created.
-
 from PyQt6.QtGui import QSurfaceFormat, QIcon
 from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
 from PyQt6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon, QFileDialog
 
-# Gemini:
-# Import UI Manager AFTER format is set
 from Classes.UIManager import UIManager
 
-# Visualizer
 
 class VisualizerCore:
     def __init__(self):
-        # 1. Apply VTK's required OpenGL format for PyQt6 manually
-        fmt = QSurfaceFormat()
-        fmt.setVersion(3, 2)
-        fmt.setProfile(QSurfaceFormat.OpenGLContextProfile.CoreProfile)
-        fmt.setDepthBufferSize(24)
-        fmt.setStencilBufferSize(8)
-        fmt.setSwapBehavior(QSurfaceFormat.SwapBehavior.DoubleBuffer)
-        QSurfaceFormat.setDefaultFormat(fmt)
+        # 1. Apply VTK's required OpenGL format for PyQt6 on macOS only
+        if sys.platform == "darwin":
+            fmt = QSurfaceFormat()
+            fmt.setVersion(3, 2)
+            fmt.setProfile(QSurfaceFormat.OpenGLContextProfile.CoreProfile)
+            fmt.setDepthBufferSize(24)
+            fmt.setStencilBufferSize(8)
+            fmt.setSwapBehavior(QSurfaceFormat.SwapBehavior.DoubleBuffer)
+            QSurfaceFormat.setDefaultFormat(fmt)
 
         # 2. Start QApplication natively on the main thread
         self.app = QApplication.instance() or QApplication(sys.argv)
@@ -47,24 +41,23 @@ class VisualizerCore:
         self.Color = self.Color()
         self.Notification = self.Notification(self)
         self.File = self.File()
-        
+
         # 5. Instantiate the UI manager
         self.UI = UIManager(self)
-        
-        # Finish this
+
         core = SAMS.Mesh.Core
         coreStr = "Python (slow)"
-        
+
         if core == "meshcore_fast":
             coreStr = "C++ (fast)"
 
         self.UI.log(f"SAMS Mesh Core: {coreStr}")
 
-# Object functions
+    # Object functions
 
     def add_object(self, file_path: str, vedo_mesh, name: str = "Object", reset_camera: bool = False):
         sams_mesh = SAMS.Mesh.Mesh(FilePath=file_path)
-        
+
         obj_record = {
             "name": name,
             "mesh": vedo_mesh,
@@ -87,20 +80,20 @@ class VisualizerCore:
         """Clears all objects from core and UI."""
         self.objects.clear()
         self.UI.clear()
-        
+
     def get_current_selected(self):
         """Get the currently selected object in the workspace tree"""
         item = self.UI.tree_widget.currentItem()
-        
-        if not item: 
+
+        if not item:
             return None
         rec = item.data(0, Qt.ItemDataRole.UserRole)
         if isinstance(rec, dict) and "sams_mesh" in rec:
             return rec
         return None
 
-# Plugin Functions
-   
+    # Plugin Functions
+
     def register_plugin(self, module, manifest: dict):
         """Indexes console commands in format: <identifier> <command> <params>."""
         if not manifest or "ConsoleCommands" not in manifest:
@@ -215,18 +208,16 @@ class VisualizerCore:
 
         return False
 
-# Submodules
-
-# Visualizer.File
+    # Submodules
 
     class File:
         def PromptFile(self, extensions: list[str] = None, limit: int = 1) -> list[str]:
             """
-            Opens a native OS file dialog. 
+            Opens a native OS file dialog.
             Returns a list of absolute file paths, or an empty list if cancelled.
             """
             dialog = QFileDialog()
-            
+
             if limit == 1:
                 dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
             else:
@@ -243,8 +234,6 @@ class VisualizerCore:
                 return selected
             return []
 
-# Visualizer.Math
-
     class Math:
         pi: float
 
@@ -255,7 +244,8 @@ class VisualizerCore:
             dot_product = v1.x * v2.x + v1.y * v2.y + v1.z * v2.z
             mag1 = math.sqrt(v1.x**2 + v1.y**2 + v1.z**2)
             mag2 = math.sqrt(v2.x**2 + v2.y**2 + v2.z**2)
-            if mag1 == 0 or mag2 == 0: return 0.0
+            if mag1 == 0 or mag2 == 0:
+                return 0.0
             cos_angle = dot_product / (mag1 * mag2)
             cos_angle = max(-1.0, min(1.0, cos_angle))
             return math.degrees(math.acos(cos_angle))
@@ -268,8 +258,6 @@ class VisualizerCore:
 
         def VectorDifference(self, v1: Vector3, v2: Vector3) -> Vector3:
             return Vector3(v2.x - v1.x, v2.y - v1.y, v2.z - v1.z)
-        
-# Visualizer.Color
 
     class Color:
         ActiveColorMode: "ColorMode"
@@ -302,19 +290,17 @@ class VisualizerCore:
                         r = int(c_start.r + local_t * (c_end.r - c_start.r))
                         g = int(c_start.g + local_t * (c_end.g - c_start.g))
                         b = int(c_start.b + local_t * (c_end.b - c_start.b))
-                        
+
                         a_start = getattr(c_start, 'a', 255)
                         a_end = getattr(c_end, 'a', 255)
                         a = int(a_start + local_t * (a_end - a_start))
-                        
+
                         palette.append(Color(r, g, b, a))
                         break
             if Shuffle:
                 random.shuffle(palette)
-            
-            return palette
 
-# Visualizer.Notificaiton
+            return palette
 
     class Notification:
         def __init__(self, Core):
