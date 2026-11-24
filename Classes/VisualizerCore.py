@@ -70,6 +70,20 @@ class VisualizerCore:
         self.UI.add_mesh(vedo_mesh, reset_camera=reset_camera, name=name, obj_record=obj_record)
         return obj_record
 
+    def add_vedo_object(self, vedo_mesh, name: str = "Object", reset_camera: bool = False):
+    
+            obj_record = {
+                "name": name,
+                "mesh": vedo_mesh,
+                "sams_mesh": None,
+                "facet_graph": None,
+                "surface_graph": None,
+                "visible": True
+            }
+            self.objects.append(obj_record)
+            self.UI.add_mesh(vedo_mesh, reset_camera=reset_camera, name=name, obj_record=obj_record)
+            return obj_record
+
     def remove_object(self, obj_record):
         """Removes the mesh record from core, UI, and viewport."""
         if obj_record in self.objects:
