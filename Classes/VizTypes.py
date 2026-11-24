@@ -1,5 +1,8 @@
 from enum import Enum
 
+import vedo
+import SAMS.Mesh
+
 class Vector3:
     __slots__ = ('x', 'y', 'z')
     x: float
@@ -75,4 +78,17 @@ class ColorMode(Enum):
     RGProtanopia = 2
     GRDeuteranopia = 3
     BYTritanopia = 4
-    
+
+class VisualizerObject:
+    Name: str
+    VedoMesh: vedo.mesh.core.Mesh
+    SAMSMesh: SAMS.Mesh.Mesh
+    FacetGraph: SAMS.Facet.FacetGraph
+    SurfaceGraph: SAMS.Surface.FacetGraph
+    Visible: bool
+
+class VisualizerPlugin:
+    Module: str
+    Meta: dict
+    Identifier: str
+    # TODO: finalize the types and variables

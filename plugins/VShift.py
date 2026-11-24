@@ -64,6 +64,7 @@ DetectionTypes = [
     "Graph Convolutional Network (GCN)"
 ]
 
+
 def detectShifts():
     item = Visualizer.UI.tree_widget.currentItem()
     rec = Visualizer.get_current_selected()
@@ -117,8 +118,8 @@ def detectShifts():
             points.append((Vertex.Point.x, Vertex.Point.y, Vertex.Point.z))
     print(f"Detected {len(vertices)} shifted vertices in '{rec['name']}'")
 
-    spheres = Spheres(points, r=0.3, c="steelblue", res=12)
-    Visualizer.add_object(spheres, name=f"{rec['name']}_shifted_vertices", parent=rec["name"], visible=True)
+    spheres = Spheres(points, r=1, c="red", res=12)
+    Visualizer.add_vedo_object(spheres, name=f"{rec['name']}_shifted_vertices", reset_camera=False)
 
 
 plugin_widget = QWidget()

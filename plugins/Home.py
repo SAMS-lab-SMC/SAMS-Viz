@@ -160,6 +160,7 @@ def on_import_click():
     
     try:
         mesh = vedo.Mesh(active_file_path)
+        print(type(mesh))
         mesh.c("silver")
         apply_render_mode_to_mesh(mesh, combo_render_mode.currentText())
 
