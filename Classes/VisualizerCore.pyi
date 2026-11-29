@@ -2,37 +2,40 @@ import vedo.mesh.core
 import VizTypes
 
 class VisualizerCore:
+
+
     def __init__(self) -> None:
         """
         Internal; Used on startup of Visualizer.
         """
         ...
 
-    def add_mesh_file(self, filePath: str, vedoMesh: vedo.mesh.core.Mesh = None, name: str = "", resetCamera = False) -> VizTypes.VisualizerObject: 
+    def AddMeshFile(self, FilePath: str, VedoMesh: vedo.mesh.core.Mesh = None, Name: str = "", CreateFacetGraph: bool = False, CreateSurfaceGraph: float = 0) -> VizTypes.VisualizerObject:
         """
-        Import a file from *filePath* and creates a SAMS Mesh Graph, and Vedo Mesh (if not provided already). Returns a *VisualizerObject* and adds to the workspace hierarchy.
+        Import a file from *filePath* and creates a SAMS Mesh Graph, and Vedo Mesh (if not provided already). \n\nReturns a *VisualizerObject* and adds to the workspace hierarchy.
+        \n\nTo create a SurfaceGraph, set *CreateSurfaceGraph* to a number larger than 0.
         """
-        ...
+        
     def add_mesh_vedo(self, vedoMesh: vedo.mesh.core.Mesh, name: str = "", resetCamera = False) -> VizTypes.VisualizerObject:
         """
         Create a mesh in the workspace from a Vedo Mesh.
         """
-        ...
+        
     def remove_object(self, object: VizTypes.VisualizerObject) -> None:
         """
         Remove a provided object from the workspace.
         """
-        ...
+        
     def clear_objects(self) -> None:
         """
         Remove all objects from the workspace.
         """
-        ...
+        
     def get_current_selected(self) -> VizTypes.VisualizerObject:
         """
         Get the current *VisualizerObject* selected in the workspace hierarchy.
         """
-        ...
+        
 
     # TODO: is this still needed?
     # def register_plugin(self, module: )

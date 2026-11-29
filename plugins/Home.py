@@ -159,30 +159,26 @@ def on_import_click():
         return
     
     try:
-        mesh = vedo.Mesh(active_file_path)
-        print(type(mesh))
-        mesh.c("silver")
-        apply_render_mode_to_mesh(mesh, combo_render_mode.currentText())
+        vizmesh = Visualizer.AddMeshFile(FilePath=active_file_path)
+        vizmesh.VedoMesh.c("silver")
+        apply_render_mode_to_mesh(vizmesh.VedoMesh, combo_render_mode.currentText())
 
-        faces = mesh.ncells
-        vertices = mesh.npoints
+        faces = vizmesh.VedoMesh.ncells
+        vertices = vizmesh.VedoMesh.npoints
         
         edge_extractor = vtk.vtkExtractEdges()
-        edge_extractor.SetInputData(mesh.dataset)
+        edge_extractor.SetInputData(vizmesh.VedoMesh.dataset)
         edge_extractor.Update()
         edges = edge_extractor.GetOutput().GetNumberOfCells()
 
         lbl_stats.setText(f"Faces: {faces:,}\nVertices: {vertices:,}\nEdges: {edges:,}")
-
-        filename = os.path.basename(active_file_path)
-        Visualizer.add_object(active_file_path, mesh, name=filename, reset_camera=True)
         
         # Ensure axis reflects state
         Visualizer.UI.set_axes_visible(chk_axis.isChecked())
 
         Visualizer.Notification.show(
             "Import Successful", 
-            f"Successfully loaded {filename}.", 
+            f"Successfully loaded {vizmesh.FilePath.name}.", 
             level="info"
         )
     except Exception as e:

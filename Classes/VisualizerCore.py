@@ -1,20 +1,25 @@
 import math
-import sys
-import shlex
-from Classes.VizTypes import *
-import SAMS.Mesh
+import os
 import random
-from PyQt6.QtCore import Qt
+import shlex
+import sys
+from pathlib import Path
 
-from PyQt6.QtGui import QSurfaceFormat, QIcon
+import SAMS.Mesh
+import vedo.mesh.core
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QIcon, QSurfaceFormat
+from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox, QSystemTrayIcon
 from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
-from PyQt6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon, QFileDialog
 
 from Classes.UIManager import UIManager
-
+from Classes.VizTypes import *
 
 class VisualizerCore:
+    Objects: list["VisualizerObject"] = []
+
     def __init__(self):
+
         # 1. Apply VTK's required OpenGL format for PyQt6 on macOS only
         if sys.platform == "darwin":
             fmt = QSurfaceFormat()
@@ -33,7 +38,7 @@ class VisualizerCore:
         self.app.setQuitOnLastWindowClosed(True)
 
         # 3. Storage & Command Registries
-        self.objects = []
+        self.Objects = []
         self.command_registry = {}  # Key: (identifier, cmd_name)
 
         # 4. Initialize sub-modules
@@ -53,174 +58,97 @@ class VisualizerCore:
 
         self.UI.log(f"SAMS Mesh Core: {coreStr}")
 
-    # Object functions
-
-    def add_object(self, file_path: str, vedo_mesh, name: str = "Object", reset_camera: bool = False):
-        sams_mesh = SAMS.Mesh.Mesh(FilePath=file_path)
-
-        obj_record = {
-            "name": name,
-            "mesh": vedo_mesh,
-            "sams_mesh": sams_mesh,
-            "facet_graph": None,
-            "surface_graph": None,
-            "visible": True
-        }
-        self.objects.append(obj_record)
-        self.UI.add_mesh(vedo_mesh, reset_camera=reset_camera, name=name, obj_record=obj_record)
-        return obj_record
-
-    def add_vedo_object(self, vedo_mesh, name: str = "Object", reset_camera: bool = False):
-    
-            obj_record = {
-                "name": name,
-                "mesh": vedo_mesh,
-                "sams_mesh": None,
-                "facet_graph": None,
-                "surface_graph": None,
-                "visible": True
-            }
-            self.objects.append(obj_record)
-            self.UI.add_mesh(vedo_mesh, reset_camera=reset_camera, name=name, obj_record=obj_record)
-            return obj_record
-
-    def remove_object(self, obj_record):
-        """Removes the mesh record from core, UI, and viewport."""
-        if obj_record in self.objects:
-            self.objects.remove(obj_record)
-            self.UI.remove_mesh(obj_record["mesh"])
-
-    def clear_objects(self):
-        """Clears all objects from core and UI."""
-        self.objects.clear()
-        self.UI.clear()
-
-    def get_current_selected(self):
-        """Get the currently selected object in the workspace tree"""
-        item = self.UI.tree_widget.currentItem()
-
-        if not item:
-            return None
-        rec = item.data(0, Qt.ItemDataRole.UserRole)
-        if isinstance(rec, dict) and "sams_mesh" in rec:
-            return rec
-        return None
-
-    # Plugin Functions
-
-    def register_plugin(self, module, manifest: dict):
-        """Indexes console commands in format: <identifier> <command> <params>."""
-        if not manifest or "ConsoleCommands" not in manifest:
+    def AddMeshFile(self, FilePath: str, VedoMesh: vedo.mesh.core.Mesh = None, Name: str = "", CreateFacetGraph: bool = False, CreateSurfaceGraph: float = 0) -> VisualizerObject:
+        # First check that the file path exists
+        if not os.path.exists(FilePath):
+            # TODO: Prompt with Error
+            self.UI.log(f"Unable to locate '{FilePath}'")
             return
 
-        identifier = manifest.get("ConsoleIdentifier", "").strip().lower()
-        commands = manifest.get("ConsoleCommands", {})
+        # Create a VizObj
+        vizobj = VisualizerObject()
 
-        for cmd_name, cmd_meta in commands.items():
-            params_raw = cmd_meta.get("Params", [])
-            param_hints = []
-            param_spec = []
+        vizobj.FilePath = Path(FilePath)
+        vizobj.Visible = True
 
-            for p in params_raw:
-                p_items = list(p) if isinstance(p, (set, tuple, list)) else []
-                p_name = "param"
-                p_type = "any"
-                p_required = False
+        vizobj.Name = Name or vizobj.FilePath.name
+        vizobj.VedoMesh = VedoMesh or vedo.Mesh(FilePath)
+        vizobj.SAMSMesh = SAMS.Mesh.Mesh(FilePath=FilePath)
 
-                for item in p_items:
-                    if isinstance(item, str):
-                        p_name = item
-                    elif isinstance(item, type):
-                        p_type = item.__name__
-                    elif isinstance(item, bool):
-                        p_required = item
+        # If a FacetGraph has been requested
+        if CreateFacetGraph:
+            vizobj.FacetGraph = vizobj.SAMSMesh.createFacetGraph()
+            self.UI.log(f"FacetGraph Created")
+        else:
+            vizobj.FacetGraph = None
 
-                param_spec.append({"name": p_name, "type": p_type, "required": p_required})
+        vizobj.SurfaceGraph = {}
+        if CreateFacetGraph > 0:
+            # Make one just incase it hasn't been made, since we cant make a SurfaceGraph without it
+            if vizobj.FacetGraph == None:
+                vizobj.FacetGraph = vizobj.SAMSMesh.createFacetGraph()
+                self.UI.log(f"FacetGraph Created")
 
-                if p_required:
-                    param_hints.append(f"<{p_name}:{p_type}>")
-                else:
-                    param_hints.append(f"[{p_name}:{p_type}]")
+            # Save the SurfaceGraph to a dict so we can cache different thresholds
+            vizobj.SurfaceGraph[CreateSurfaceGraph] = vizobj.FacetGraph.createSurfaceGraph(Threshold=CreateSurfaceGraph)
+            self.UI.log(f"SurfaceGraph (Threshold: {CreateSurfaceGraph}) Created")
 
-            hint_str = " ".join(param_hints)
-            cmd_full = f"{identifier} {cmd_name}".strip()
-            display_text = f"{cmd_full} {hint_str}".strip()
+        self.Objects.append(vizobj)
+        # TODO: UIManager rewrite
+        self.UI.add_mesh(vizobj.VedoMesh, name=Name, obj_record=vizobj)
+        return vizobj
 
-            self.command_registry[(identifier, cmd_name.lower())] = {
-                "module": module,
-                "meta": cmd_meta,
-                "identifier": identifier,
-                "command": cmd_name,
-                "params": param_spec,
-                "command_base": cmd_full,
-                "display": display_text
-            }
-
-        # Update autocomplete in UI
-        suggestions = [entry["display"] for entry in self.command_registry.values()]
-        self.UI.update_command_completer(suggestions)
-
-    def execute_command(self, raw_input: str) -> bool:
-        """
-        Parses commands like: test cube color:"red" size:2.5
-        and dispatches to the corresponding plugin's console_command method.
-        """
-        try:
-            tokens = shlex.split(raw_input)
-        except ValueError as err:
-            self.UI.log(f"Syntax error in command: {err}")
-            return True
-
-        if len(tokens) < 2:
-            return False
-
-        ident, cmd = tokens[0].lower(), tokens[1].lower()
-        key = (ident, cmd)
-
-        if key not in self.command_registry:
-            return False
-
-        reg = self.command_registry[key]
-        mod = reg["module"]
-
-        kwargs = {}
-        positional = []
-
-        for token in tokens[2:]:
-            if ":" in token:
-                k, v = token.split(":", 1)
-                if v.lower() == "true":
-                    v = True
-                elif v.lower() == "false":
-                    v = False
-                else:
-                    try:
-                        v = int(v)
-                    except ValueError:
-                        try:
-                            v = float(v)
-                        except ValueError:
-                            pass
-                kwargs[k] = v
-            else:
-                positional.append(token)
-
-        # Check required parameters
-        for spec in reg["params"]:
-            if spec["required"] and spec["name"] not in kwargs:
-                self.UI.log(f"Error: Missing required parameter '{spec['name']}'")
-                self.UI.log(f"Usage: {reg['display']}")
-                return True
-
-        # Call plugin console handler
-        if hasattr(mod, "console_command"):
-            try:
-                mod.console_command(reg["command"], kwargs if kwargs else positional)
-            except TypeError:
-                mod.console_command(reg["command"], positional)
-            return True
-
-        return False
+    def register_plugin(self, module, manifest: dict):
+            """Indexes console commands in format: <identifier> <command> <params>."""
+            if not manifest or "ConsoleCommands" not in manifest:
+                return
+    
+            identifier = manifest.get("ConsoleIdentifier", "").strip().lower()
+            commands = manifest.get("ConsoleCommands", {})
+    
+            for cmd_name, cmd_meta in commands.items():
+                params_raw = cmd_meta.get("Params", [])
+                param_hints = []
+                param_spec = []
+    
+                for p in params_raw:
+                    p_items = list(p) if isinstance(p, (set, tuple, list)) else []
+                    p_name = "param"
+                    p_type = "any"
+                    p_required = False
+    
+                    for item in p_items:
+                        if isinstance(item, str):
+                            p_name = item
+                        elif isinstance(item, type):
+                            p_type = item.__name__
+                        elif isinstance(item, bool):
+                            p_required = item
+    
+                    param_spec.append({"name": p_name, "type": p_type, "required": p_required})
+    
+                    if p_required:
+                        param_hints.append(f"<{p_name}:{p_type}>")
+                    else:
+                        param_hints.append(f"[{p_name}:{p_type}]")
+    
+                hint_str = " ".join(param_hints)
+                cmd_full = f"{identifier} {cmd_name}".strip()
+                display_text = f"{cmd_full} {hint_str}".strip()
+    
+                self.command_registry[(identifier, cmd_name.lower())] = {
+                    "module": module,
+                    "meta": cmd_meta,
+                    "identifier": identifier,
+                    "command": cmd_name,
+                    "params": param_spec,
+                    "command_base": cmd_full,
+                    "display": display_text
+                }
+    
+            # Update autocomplete in UI
+            suggestions = [entry["display"] for entry in self.command_registry.values()]
+            self.UI.update_command_completer(suggestions)
 
     # Submodules
 
