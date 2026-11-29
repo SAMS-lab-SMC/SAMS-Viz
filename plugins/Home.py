@@ -52,6 +52,7 @@ btn_import.setEnabled(False)
 
 btn_cube = QPushButton("Create Cube")
 btn_cubedel = QPushButton("Delete Cube")
+btn_clearall = QPushButton("Delete All Objects")
 cube = None
 
 layout.addWidget(btn_select)
@@ -59,6 +60,7 @@ layout.addWidget(lbl_selected_file)
 layout.addWidget(btn_import)
 layout.addWidget(btn_cube)
 layout.addWidget(btn_cubedel)
+layout.addWidget(btn_clearall)
 
 def _make_divider():
     line = QFrame()
@@ -207,6 +209,7 @@ btn_import.clicked.connect(on_import_click)
 chk_axis.toggled.connect(on_toggle_axis)
 btn_cube.clicked.connect(createCube)
 btn_cubedel.clicked.connect(deleteCube)
+btn_clearall.clicked.connect(Visualizer.RemoveAllObjects)
 combo_render_mode.currentIndexChanged.connect(on_render_mode_changed)
 
 Visualizer.UI.register_sidebar_tab(MANIFEST["Name"], plugin_widget)

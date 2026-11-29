@@ -26,12 +26,12 @@ class VisualizerCore:
         Remove a provided object from the workspace.
         """
         
-    def clear_objects(self) -> None:
+    def RemoveAllObjects(self) -> None:
         """
         Remove all objects from the workspace.
         """
         
-    def get_current_selected(self) -> VizTypes.VisualizerObject:
+    def GetCurrentSelected(self) -> VizTypes.VisualizerObject:
         """
         Get the current *VisualizerObject* selected in the workspace hierarchy.
         """

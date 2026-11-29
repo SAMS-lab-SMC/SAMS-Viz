@@ -14,6 +14,7 @@ from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
 
 from Classes.UIManager import UIManager
 from Classes.VizTypes import *
+import gc
 
 class VisualizerCore:
     Objects: list["VisualizerObject"] = []
@@ -73,7 +74,7 @@ class VisualizerCore:
 
         vizobj.Name = Name or vizobj.FilePath.name
         vizobj.VedoMesh = VedoMesh or vedo.Mesh(FilePath)
-        vizobj.SAMSMesh = SAMS.Mesh.Mesh(FilePath=FilePath)
+        vizobj.SAMSMesh = SAMS.Mesh.Mesh(FilePath=FilePath) or None
 
         # If a FacetGraph has been requested
         if CreateFacetGraph:
@@ -123,21 +124,62 @@ class VisualizerCore:
         return vizobj
 
     # TODO: bind "Del" key to this function on active selected
+    # FIXME: lowkey small memory leak here bc of C++ code ✍️(◔◡◔)
     def RemoveObject(self, Object: VisualizerObject) -> bool:
         if Object not in self.Objects:
             # TODO: Prompt with Error
-            self.UI.log(f"Attempted to delete object that doesn't exist in workspace")
+            self.UI.log("Attempted to delete object that doesn't exist in workspace")
             return False
 
         self.UI.remove_mesh(Object.VedoMesh)
 
-        del Object.SAMSMesh
-        del Object.FacetGraph
+        # Remove from self.Objects so the workspace drops its reference
+        if isinstance(self.Objects, dict):
+            del self.Objects[Object]
+        else:
+            self.Objects.remove(Object)
 
-        Object.SurfaceGraph.clear()
-        del Object.SurfaceGraph
+        # Use getattr() so missing optional attributes default to None instead of crashing
+        if getattr(Object, "SAMSMesh", None) is not None:
+            del Object.SAMSMesh
+            Object.SAMSMesh = None
 
-        del Object
+        if getattr(Object, "FacetGraph", None) is not None:
+            del Object.FacetGraph
+            Object.FacetGraph = None
+
+        surface_graph = getattr(Object, "SurfaceGraph", None)
+        if surface_graph is not None:
+            surface_graph.clear()
+            Object.SurfaceGraph = None
+
+        Object.VedoMesh = None
+        return True
+
+    def RemoveAllObjects(self) -> None:
+        # Iterate over a shallow copy (list(...)) so removing items doesn't skip elements
+        for obj in list(self.Objects):
+            self.RemoveObject(obj)
+
+        gc.collect()
+
+    # FIXME: gemini did not cook with this og structure (⊙ˍ⊙)
+    # using this bs solution for now
+    def GetCurrentSelected(self) -> VisualizerObject | None:
+        item = self.UI.tree_widget.currentItem()
+        if item is None:
+            return None
+
+        # 1. Standard PyQt6 approach (if UIManager stores obj_record via setData)
+        obj = item.data(0, Qt.ItemDataRole.UserRole)
+        if isinstance(obj, VisualizerObject):
+            return obj
+
+        # 2. Fallback: if UIManager attached it as an attribute or only stored the name
+        if hasattr(item, "obj_record"):
+            return item.obj_record
+
+        return next((o for o in self.Objects if o.Name == item.text(0)), None)
     
     def register_plugin(self, module, manifest: dict):
             """Indexes console commands in format: <identifier> <command> <params>."""

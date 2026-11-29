@@ -91,6 +91,23 @@ class VisualizerObject:
     Visible: bool
     FilePath: "Path"
 
+    def __init__(self,):
+        self._facet_graph: SAMS.Facet.FacetGraph | None = None
+
+    @property
+    def FacetGraph(self) -> SAMS.Facet.FacetGraph:
+        if self.SAMSMesh is None:
+            return
+        
+        if self._facet_graph is None:
+            # Build it on demand (adjust constructor args to match your class)
+            self._facet_graph = SAMS.Facet.FacetGraph(self.SAMSMesh)
+        return self._facet_graph
+
+    @FacetGraph.setter
+    def FacetGraph(self, value: SAMS.Facet.FacetGraph | None) -> None:
+        self._facet_graph = value
+
 
 class VisualizerPlugin:
     Module: str

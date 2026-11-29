@@ -79,10 +79,10 @@ layout.addStretch()
 # =========================================================================
 # Core Logic
 # =========================================================================
-def apply_partition_colors(rec, highlight_id=None):
+def apply_partition_colors(rec, threshold, highlight_id=None):
     """Applies the SAMS color palette to the partition faces."""
-    mesh = rec["mesh"]
-    sg = rec.get("surface_graph")
+    mesh = rec.VedoMesh
+    sg = rec.SurfaceGraph[threshold]
     
     if not sg:
         print("no sg")
@@ -112,23 +112,18 @@ def apply_partition_colors(rec, highlight_id=None):
 
 def on_partition_clicked():
     item = Visualizer.UI.tree_widget.currentItem()
-    rec = Visualizer.get_current_selected()
+    rec = Visualizer.GetCurrentSelected()
     if not rec:
         Visualizer.UI.log("No mesh selected. Please select a mesh in the outliner first.")
         return
-
-    sams_mesh = rec["sams_mesh"]
+    
     threshold = float(spin_threshold.value())
     
-    Visualizer.UI.log(f"Partitioning '{rec['name']}' at {threshold} degrees...")
-    
-    # Generate FacetGraph if it doesn't exist yet
-    if not rec.get("facet_graph"):
-        rec["facet_graph"] = sams_mesh.createFacetGraph()
+    Visualizer.UI.log(f"Partitioning '{rec.Name}' at {threshold} degrees...")
         
     # Generate SurfaceGraph on demand
-    sg = rec["facet_graph"].createSurfaceGraph(Threshold=threshold)
-    rec["surface_graph"] = sg
+    sg = rec.FacetGraph.createSurfaceGraph(Threshold=threshold)
+    rec.SurfaceGraph[threshold] = sg
     
     # CRITICAL FIX: Save the updated dictionary back to the UI tree item
     item.setData(0, Qt.ItemDataRole.UserRole, rec)
@@ -141,11 +136,11 @@ def on_partition_clicked():
         btn_highlight.setEnabled(True)
         spin_highlight.setRange(-1, count - 1)
         
-    apply_partition_colors(rec)
+    apply_partition_colors(rec, threshold)
     Visualizer.UI.log(f"Partitioning complete. Found {count} surfaces.")
 
 def on_highlight_clicked():
-    rec = Visualizer.get_current_selected()
+    rec = Visualizer.GetCurrentSelected()
     print(rec)
     apply_partition_colors(rec, highlight_id=spin_highlight.value())
 
