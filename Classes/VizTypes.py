@@ -2,6 +2,8 @@ from enum import Enum
 
 import vedo
 import SAMS.Mesh
+import SAMS.Facet
+import SAMS.Surface
 
 class Vector3:
     __slots__ = ('x', 'y', 'z')
@@ -81,10 +83,10 @@ class ColorMode(Enum):
 
 class VisualizerObject:
     Name: str
-    VedoMesh: vedo.mesh.core.Mesh
+    VedoMesh: "vedo.mesh.core.Mesh"
     SAMSMesh: SAMS.Mesh.Mesh
     FacetGraph: SAMS.Facet.FacetGraph
-    SurfaceGraph: SAMS.Surface.FacetGraph
+    SurfaceGraph: SAMS.Surface.SurfaceGraph
     Visible: bool
 
 class VisualizerPlugin:
