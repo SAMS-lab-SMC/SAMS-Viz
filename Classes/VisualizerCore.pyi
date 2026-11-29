@@ -10,13 +10,13 @@ class VisualizerCore:
         """
         ...
 
-    def AddMeshFile(self, FilePath: str, VedoMesh: vedo.mesh.core.Mesh = None, Name: str = "", CreateFacetGraph: bool = False, CreateSurfaceGraph: float = 0) -> VizTypes.VisualizerObject:
+    def AddFileMesh(self, FilePath: str, VedoMesh: vedo.mesh.core.Mesh = None, Name: str = "", CreateFacetGraph: bool = False, CreateSurfaceGraph: float = 0) -> VizTypes.VisualizerObject:
         """
         Import a file from *filePath* and creates a SAMS Mesh Graph, and Vedo Mesh (if not provided already). \n\nReturns a *VisualizerObject* and adds to the workspace hierarchy.
         \n\nTo create a SurfaceGraph, set *CreateSurfaceGraph* to a number larger than 0.
         """
         
-    def add_mesh_vedo(self, vedoMesh: vedo.mesh.core.Mesh, name: str = "", resetCamera = False) -> VizTypes.VisualizerObject:
+    def AddVedoMesh(self, VedoMesh: vedo.mesh.core.Mesh, Name: str = "") -> VizTypes.VisualizerObject:
         """
         Create a mesh in the workspace from a Vedo Mesh.
         """

@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 MANIFEST = {
     "Name": "Home",
-    "Version": "2026-Nov-05",
+    "Version": "2026-Nov-28",
     "Description": "Main interface for importing STL files and configuring render view styles.",
     "Type": "Plugin",
     "AuthorIdentifier": "SAMS",
@@ -50,9 +50,12 @@ lbl_selected_file.setStyleSheet("color: gray; font-style: italic; margin-bottom:
 btn_import = QPushButton("Import to Workspace")
 btn_import.setEnabled(False)
 
+btn_cube = QPushButton("Create Cube")
+
 layout.addWidget(btn_select)
 layout.addWidget(lbl_selected_file)
 layout.addWidget(btn_import)
+layout.addWidget(btn_cube)
 
 def _make_divider():
     line = QFrame()
@@ -188,9 +191,13 @@ def on_import_click():
             details=str(e)
         )
 
+def createCube():
+    Visualizer.AddVedoMesh(vedo.Cube(pos=(0, 0, 0), side=1.0, c="royalblue", alpha=1.0), "Cube")
+
 btn_select.clicked.connect(on_select_click)
 btn_import.clicked.connect(on_import_click)
 chk_axis.toggled.connect(on_toggle_axis)
+btn_cube.clicked.connect(createCube)
 combo_render_mode.currentIndexChanged.connect(on_render_mode_changed)
 
 Visualizer.UI.register_sidebar_tab(MANIFEST["Name"], plugin_widget)

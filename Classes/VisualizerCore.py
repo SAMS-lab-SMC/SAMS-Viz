@@ -98,8 +98,30 @@ class VisualizerCore:
         self.UI.add_mesh(vizobj.VedoMesh, name=Name, obj_record=vizobj)
         return vizobj
 
-    
+    def AddVedoMesh(self, VedoMesh: vedo.mesh.core.Mesh, Name: str = "") -> VisualizerObject:
+        # Create a VizObj
+        vizobj = VisualizerObject()
 
+        vizobj.FilePath = None
+        vizobj.Visible = True
+
+        vizobj.Name = Name or vizobj.FilePath.name
+        vizobj.VedoMesh = VedoMesh or "Imported Vedo Object"
+
+        if vizobj.VedoMesh == None:
+            # TODO: Prompt with Error
+            self.UI.log(f"Error loading VedoMesh")
+            return
+            
+        vizobj.FacetGraph = None
+        vizobj.SurfaceGraph = {}
+        vizobj.SAMSMesh = None
+
+        self.Objects.append(vizobj)
+        # TODO: UIManager rewrite
+        self.UI.add_mesh(vizobj.VedoMesh, name=Name, obj_record=vizobj)
+        return vizobj
+    
     def register_plugin(self, module, manifest: dict):
             """Indexes console commands in format: <identifier> <command> <params>."""
             if not manifest or "ConsoleCommands" not in manifest:
