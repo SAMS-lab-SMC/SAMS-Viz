@@ -51,11 +51,14 @@ btn_import = QPushButton("Import to Workspace")
 btn_import.setEnabled(False)
 
 btn_cube = QPushButton("Create Cube")
+btn_cubedel = QPushButton("Delete Cube")
+cube = None
 
 layout.addWidget(btn_select)
 layout.addWidget(lbl_selected_file)
 layout.addWidget(btn_import)
 layout.addWidget(btn_cube)
+layout.addWidget(btn_cubedel)
 
 def _make_divider():
     line = QFrame()
@@ -192,12 +195,18 @@ def on_import_click():
         )
 
 def createCube():
-    Visualizer.AddVedoMesh(vedo.Cube(pos=(0, 0, 0), side=1.0, c="royalblue", alpha=1.0), "Cube")
+    global cube
+    cube = Visualizer.AddVedoMesh(vedo.Cube(pos=(0, 0, 0), side=1.0, c="royalblue", alpha=1.0), "Cube")
+
+def deleteCube():
+    global cube
+    Visualizer.RemoveObject(cube)
 
 btn_select.clicked.connect(on_select_click)
 btn_import.clicked.connect(on_import_click)
 chk_axis.toggled.connect(on_toggle_axis)
 btn_cube.clicked.connect(createCube)
+btn_cubedel.clicked.connect(deleteCube)
 combo_render_mode.currentIndexChanged.connect(on_render_mode_changed)
 
 Visualizer.UI.register_sidebar_tab(MANIFEST["Name"], plugin_widget)

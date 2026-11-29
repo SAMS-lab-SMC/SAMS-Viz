@@ -392,7 +392,7 @@ class UIManager:
         for i in range(root.childCount()):
             item = root.child(i)
             rec = item.data(0, Qt.ItemDataRole.UserRole)
-            if rec and rec.get("mesh") == mesh:
+            if rec and rec.VedoMesh == mesh:
                 root.removeChild(item)
                 break
         self.plt.render()

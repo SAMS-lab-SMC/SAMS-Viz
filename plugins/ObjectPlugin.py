@@ -156,8 +156,8 @@ def update_object_display():
 
     info_lines = [f"--- Selected Objects ({len(selected_objects)}) ---"]
     for i, obj in enumerate(selected_objects):
-        mesh = obj["mesh"]
-        name = obj["name"]
+        mesh = obj["mesh"].VedoMesh
+        name = obj["mesh"].Name
         b = mesh.bounds()
         center = mesh.center_of_mass()
         vol = mesh.volume() if mesh.is_closed() else 0.0

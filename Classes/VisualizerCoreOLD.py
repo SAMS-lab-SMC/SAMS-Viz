@@ -88,7 +88,7 @@ class VisualizerCore:
         """Removes the mesh record from core, UI, and viewport."""
         if obj_record in self.objects:
             self.objects.remove(obj_record)
-            self.UI.remove_mesh(obj_record["mesh"])
+            self.UI.remove_mesh(obj_record.VedoMesh)
 
     def clear_objects(self):
         """Clears all objects from core and UI."""

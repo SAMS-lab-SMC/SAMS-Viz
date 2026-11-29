@@ -21,7 +21,7 @@ class VisualizerCore:
         Create a mesh in the workspace from a Vedo Mesh.
         """
         
-    def remove_object(self, object: VizTypes.VisualizerObject) -> None:
+    def RemoveObject(self, Object: VizTypes.VisualizerObject) -> bool:
         """
         Remove a provided object from the workspace.
         """

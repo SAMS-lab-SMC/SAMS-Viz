@@ -121,6 +121,23 @@ class VisualizerCore:
         # TODO: UIManager rewrite
         self.UI.add_mesh(vizobj.VedoMesh, name=Name, obj_record=vizobj)
         return vizobj
+
+    # TODO: bind "Del" key to this function on active selected
+    def RemoveObject(self, Object: VisualizerObject) -> bool:
+        if Object not in self.Objects:
+            # TODO: Prompt with Error
+            self.UI.log(f"Attempted to delete object that doesn't exist in workspace")
+            return False
+
+        self.UI.remove_mesh(Object.VedoMesh)
+
+        del Object.SAMSMesh
+        del Object.FacetGraph
+
+        Object.SurfaceGraph.clear()
+        del Object.SurfaceGraph
+
+        del Object
     
     def register_plugin(self, module, manifest: dict):
             """Indexes console commands in format: <identifier> <command> <params>."""
