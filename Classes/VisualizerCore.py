@@ -58,7 +58,7 @@ class VisualizerCore:
 
         self.UI.log(f"SAMS Mesh Core: {coreStr}")
 
-    def AddMeshFile(self, FilePath: str, VedoMesh: vedo.mesh.core.Mesh = None, Name: str = "", CreateFacetGraph: bool = False, CreateSurfaceGraph: float = 0) -> VisualizerObject:
+    def AddFileMesh(self, FilePath: str, VedoMesh: vedo.mesh.core.Mesh = None, Name: str = "", CreateFacetGraph: bool = False, CreateSurfaceGraph: float = 0) -> VisualizerObject:
         # First check that the file path exists
         if not os.path.exists(FilePath):
             # TODO: Prompt with Error
@@ -97,6 +97,8 @@ class VisualizerCore:
         # TODO: UIManager rewrite
         self.UI.add_mesh(vizobj.VedoMesh, name=Name, obj_record=vizobj)
         return vizobj
+
+    
 
     def register_plugin(self, module, manifest: dict):
             """Indexes console commands in format: <identifier> <command> <params>."""

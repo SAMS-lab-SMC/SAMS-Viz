@@ -159,7 +159,7 @@ def on_import_click():
         return
     
     try:
-        vizmesh = Visualizer.AddMeshFile(FilePath=active_file_path)
+        vizmesh = Visualizer.AddFileMesh(FilePath=active_file_path)
         vizmesh.VedoMesh.c("silver")
         apply_render_mode_to_mesh(vizmesh.VedoMesh, combo_render_mode.currentText())
 
