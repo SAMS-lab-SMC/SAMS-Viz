@@ -57,3 +57,67 @@ def _make_divider():
 layout.addWidget(_make_divider())
 
 Visualizer.UI.register_sidebar_tab(MANIFEST["Name"], plugin_widget)
+
+
+def _bounds_contain(outer, inner):
+    return all(
+        outer_min <= inner_min <= inner_max <= outer_max
+        for outer_min, inner_min, inner_max, outer_max in zip(
+            outer.MinXYZ.to_list(),
+            inner.MinXYZ.to_list(),
+            inner.MaxXYZ.to_list(),
+            outer.MaxXYZ.to_list(),
+        )
+    )
+
+
+def on_detect_voids_clicked():
+    ui = Visualizer.UI
+    model = Visualizer.GetCurrentSelected()
+
+    if model is None:
+        imported = [
+            obj for obj in Visualizer.Objects if obj.SAMSMesh is not None
+        ]
+        if len(imported) == 1:
+            model = imported[0]
+
+    if model is None:
+        ui.log("No mesh selected. Select a mesh in the outliner first.")
+        return
+
+    mesh = model.SAMSMesh
+    if mesh is None:
+        ui.log("The selected model has no SAMS mesh. Open a model file first.")
+        return
+
+    shells_with_volumes = [(shell, shell.getVolume()) for shell in mesh.split()]
+    outer_shells = [shell for shell, volume in shells_with_volumes if volume > 0]
+    void_count = 0
+
+    for shell, volume in shells_with_volumes:
+        if volume >= 0:
+            continue
+
+        center = shell.centroid()
+        enclosed = any(
+            _bounds_contain(outer, shell)
+            and outer.enclosureCheck(center) == "internal void!"
+            for outer in outer_shells
+        )
+        if enclosed:
+            void_count += 1
+            ui.log(f"Shell {shell.Id}: internal void, signed volume {volume:.6g}")
+        else:
+            ui.log(
+                f"Shell {shell.Id}: candidate, signed volume {volume:.6g}. "
+                "Enclosure check did not find a containing shell."
+            )
+
+    if void_count:
+        ui.log(f"{model.Name}: Found {void_count} void(s).")
+    else:
+        ui.log(f"{model.Name}: No voids found")
+
+
+btn_partition.clicked.connect(on_detect_voids_clicked)
