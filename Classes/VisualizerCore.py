@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import SAMS.Mesh
-import vedo.mesh.core
+import vedo
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QIcon, QSurfaceFormat
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox, QSystemTrayIcon
@@ -59,7 +59,7 @@ class VisualizerCore:
 
         self.UI.log(f"SAMS Mesh Core: {coreStr}")
 
-    def AddFileMesh(self, FilePath: str, VedoMesh: vedo.mesh.core.Mesh = None, Name: str = "", CreateFacetGraph: bool = False, CreateSurfaceGraph: float = 0) -> VisualizerObject:
+    def AddFileMesh(self, FilePath: str, VedoMesh: vedo.Mesh = None, Name: str = "", CreateFacetGraph: bool = False, CreateSurfaceGraph: float = 0) -> VisualizerObject:
         # First check that the file path exists
         if not os.path.exists(FilePath):
             # TODO: Prompt with Error
@@ -96,10 +96,10 @@ class VisualizerCore:
 
         self.Objects.append(vizobj)
         # TODO: UIManager rewrite
-        self.UI.add_mesh(vizobj.VedoMesh, name=Name, obj_record=vizobj)
+        self.UI.add_mesh(vizobj.VedoMesh, name=Name, obj_record=vizobj, reset_camera=True)
         return vizobj
 
-    def AddVedoMesh(self, VedoMesh: vedo.mesh.core.Mesh, Name: str = "") -> VisualizerObject:
+    def AddVedoMesh(self, VedoMesh: vedo.Mesh, Name: str = "") -> VisualizerObject:
         # Create a VizObj
         vizobj = VisualizerObject()
 
@@ -120,7 +120,7 @@ class VisualizerCore:
 
         self.Objects.append(vizobj)
         # TODO: UIManager rewrite
-        self.UI.add_mesh(vizobj.VedoMesh, name=Name, obj_record=vizobj)
+        self.UI.add_mesh(vizobj.VedoMesh, name=Name, obj_record=vizobj, reset_camera=True)
         return vizobj
 
     # TODO: bind "Del" key to this function on active selected

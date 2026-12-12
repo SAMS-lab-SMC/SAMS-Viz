@@ -35,6 +35,9 @@ from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QPushButton, QLabel, 
     QSpinBox, QFrame, QCheckBox, QComboBox
 )
+
+from qtrangeslider import QLabeledRangeSlider, QRangeSlider
+
 from PyQt6.QtCore import Qt
 from typing import TYPE_CHECKING
 from vedo import Spheres
@@ -67,23 +70,21 @@ DetectionTypes = [
 
 def detectShifts():
     item = Visualizer.UI.tree_widget.currentItem()
-    rec = Visualizer.get_current_selected()
+    rec = Visualizer.GetCurrentSelected()
     if not rec:
         Visualizer.UI.log("No mesh selected. Please select a mesh in the outliner first.")
         return
 
-    sams_mesh: Mesh.Mesh = rec["sams_mesh"]
+    sams_mesh: Mesh.Mesh = rec.SAMSMesh
     threshold = 17
     
-    Visualizer.UI.log(f"Partitioning '{rec['name']}' at {threshold} degrees...")
+    Visualizer.UI.log(f"Partitioning '{rec.Name}' at {threshold} degrees...")
     
     # Generate FacetGraph if it doesn't exist yet
-    if not rec.get("facet_graph"):
-        rec["facet_graph"] = sams_mesh.createFacetGraph()
         
     # Generate SurfaceGraph on demand
-    sg = rec["facet_graph"].createSurfaceGraph(Threshold=threshold)
-    rec["surface_graph"] = sg
+    sg = rec.FacetGraph.createSurfaceGraph(Threshold=threshold)
+    rec.SurfaceGraph[threshold] = sg
     
     vertices = []
     points = []
@@ -95,31 +96,31 @@ def detectShifts():
             riskFactor += 1
 
         partitionCount = len(sg.findMeshVertexPartitions(Vertex))
-        if partitionCount >= 3 and partitionCount <= 5:
+        if partitionCount >= partlowercount.value() and partitionCount <= partuppercount.value():
             riskFactor += 1
-        elif partitionCount > 5:
+        elif partitionCount > partuppercount.value():
             riskFactor += 2
 
         angleSum = 0
         angleAverage = 0
 
         for Edge in Vertex.Edges:
-            angleSum += rec["facet_graph"].FacetEdges[Edge.Id].Angle
+            angleSum += rec.FacetGraph.FacetEdges[Edge.Id].Angle
 
         angleAverage = angleSum / len(Vertex.Edges)
 
-        if (angleAverage >= 20 and angleAverage <= 45):
+        if (angleAverage >= lowriskangle.value()[0] and angleAverage <= lowriskangle.value()[1]):
             riskFactor += 1
-        elif (angleAverage > 45 and angleAverage <= 90):
+        elif (angleAverage > highriskangle.value()[0] and angleAverage <= highriskangle.value()[1]):
             riskFactor += 2
 
         if riskFactor >= 3:
             vertices.append(Vertex.Id)
             points.append((Vertex.Point.x, Vertex.Point.y, Vertex.Point.z))
-    print(f"Detected {len(vertices)} shifted vertices in '{rec['name']}'")
+    print(f"Detected {len(vertices)} shifted vertices in '{rec.Name}'")
 
     spheres = Spheres(points, r=1, c="red", res=12)
-    Visualizer.add_vedo_object(spheres, name=f"{rec['name']}_shifted_vertices", reset_camera=False)
+    Visualizer.AddVedoMesh(spheres, Name=f"{rec.Name}_shifted_vertices")
 
 
 plugin_widget = QWidget()
@@ -134,11 +135,30 @@ combo_render_mode.addItems(DetectionTypes)
 layout.addWidget(combo_render_mode)
 
 # # Threshold Input
-# layout.addWidget(QLabel("Angle Threshold (Degrees):"))
-# spin_threshold = QSpinBox()
-# spin_threshold.setRange(0, 180)
-# spin_threshold.setValue(17)
-# layout.addWidget(spin_threshold)
+layout.addWidget(QLabel("Partition Lower Count:"))
+partlowercount = QSpinBox()
+partlowercount.setRange(0, 10000)
+partlowercount.setValue(4)
+layout.addWidget(partlowercount)
+
+layout.addWidget(QLabel("Partition Upper Count:"))
+partuppercount = QSpinBox()
+partuppercount.setRange(0, 10000)
+partuppercount.setValue(7)
+layout.addWidget(partuppercount)
+
+layout.addWidget(QLabel("Low Risk Angle:"))
+lowriskangle = QRangeSlider(Qt.Orientation.Horizontal)
+lowriskangle.setRange(0, 180)
+lowriskangle.setValue((24, 71))
+layout.addWidget(lowriskangle)
+
+layout.addWidget(QLabel("High Risk Angle:"))
+highriskangle = QRangeSlider(Qt.Orientation.Horizontal)
+highriskangle.setRange(0, 180)
+highriskangle.setValue((71, 125))
+layout.addWidget(highriskangle)
+
 
 # layout.addWidget(QLabel("Shuffle Color Palette:"))
 # color_shuffle = QCheckBox()

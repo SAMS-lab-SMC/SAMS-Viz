@@ -97,6 +97,7 @@ layout.addWidget(lbl_stats)
 
 active_file_path = None
 
+# TODO: Reset camera option
 
 # =========================================================================
 # Render Mode Configuration
