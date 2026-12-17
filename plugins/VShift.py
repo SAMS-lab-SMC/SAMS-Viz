@@ -29,6 +29,10 @@
 #     return vertices
 
 import builtins
+import csv
+import gc
+from pathlib import Path
+import time
 import numpy as np
 import vtk
 from PyQt6.QtWidgets import (
@@ -69,7 +73,6 @@ DetectionTypes = [
 
 
 def detectShifts():
-    item = Visualizer.UI.tree_widget.currentItem()
     rec = Visualizer.GetCurrentSelected()
     if not rec:
         Visualizer.UI.log("No mesh selected. Please select a mesh in the outliner first.")
@@ -178,5 +181,93 @@ def _make_divider():
     return line
 
 layout.addWidget(_make_divider())
+
+def batchtest():
+    files = Visualizer.File.PromptFile(extensions=["STL"], limit=-1)
+    
+    if len(files) < 1:
+        return
+    
+    oracleEntries = [
+        ["filepath", "mutated", "shifted_vertices", "total_vertices"]
+    ]
+    
+    startTime = time.time_ns() // 1_000_000
+    
+    for meshpath in files:
+        file_path = Path(meshpath)
+        stl_folder = file_path.parent
+        results_folder = stl_folder / "SAMS"
+        
+        results_folder.mkdir(parents=True, exist_ok=True)
+        result_entires = [
+            ["vertex_id", "mutated", "risk"]
+        ]
+        
+        timestamp = time.time()
+        
+        try:
+            sams_mesh = Mesh.Mesh(FilePath=meshpath)
+            fg = sams_mesh.createFacetGraph()
+            sg = fg.createSurfaceGraph(Threshold=17)
+            
+            vertices = []
+        
+            for Vertex in sams_mesh.Vertices:
+                riskFactor = 0
+        
+                if Vertex.Concavity == Concavity.Concave or Vertex.Concavity == Concavity.Convex:
+                    riskFactor += 1
+        
+                partitionCount = len(sg.findMeshVertexPartitions(Vertex))
+                if partitionCount >= partlowercount.value() and partitionCount <= partuppercount.value():
+                    riskFactor += 1
+                elif partitionCount > partuppercount.value():
+                    riskFactor += 2
+        
+                angleSum = 0
+                angleAverage = 0
+        
+                for Edge in Vertex.Edges:
+                    angleSum += fg.FacetEdges[Edge.Id].Angle
+        
+                angleAverage = angleSum / len(Vertex.Edges)
+        
+                if (angleAverage >= lowriskangle.value()[0] and angleAverage <= lowriskangle.value()[1]):
+                    riskFactor += 1
+                elif (angleAverage > highriskangle.value()[0] and angleAverage <= highriskangle.value()[1]):
+                    riskFactor += 2
+        
+                if riskFactor >= 3:
+                    vertices.append(Vertex.Id)
+
+                result_entires.append([Vertex.Id, riskFactor > 3, riskFactor])
+                
+                with open(results_folder / f"{file_path.name}-{timestamp}.csv", mode="w", newline="", encoding="utf-8") as f:
+                    writer = csv.writer(f)
+                    writer.writerows(result_entires)
+                    
+            oracleEntries.append([file_path, len(vertices) > 0, len(vertices), len(sams_mesh.Vertices)])
+            
+            del sg
+            del fg
+            del sams_mesh
+            
+            gc.collect()
+            
+        except:
+            print(f"Error processing file {file_path}")
+            
+        with open(results_folder / f"Oracle-{timestamp}.csv", mode="w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerows(oracleEntries)
+            
+    endTime = time.time_ns() // 1_000_000
+    
+    Visualizer.UI.log(f"Batch VShift: Finished {len(files)} in {endTime - startTime}ms; Results saved to {results_folder}")
+
+btn_batchtest = QPushButton("Batch Test")
+btn_batchtest.clicked.connect(lambda: batchtest())
+layout.addWidget(btn_batchtest)
 
 Visualizer.UI.register_sidebar_tab(MANIFEST["Name"], plugin_widget)
