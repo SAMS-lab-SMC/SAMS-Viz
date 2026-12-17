@@ -1,8 +1,9 @@
 import vedo.mesh.core
+from Classes.UIManager import UIManager
 import VizTypes
 
 class VisualizerCore:
-
+    UI: UIManager
 
     def __init__(self) -> None:
         """
@@ -44,7 +45,7 @@ class VisualizerCore:
     def execute_command(self, raw_input: str) -> bool: ...
 
     class File:
-        def prompt_file(self, extensions: list[str] = None, limit: int = 1) -> list[str]: 
+        def PromptFile(self, extensions: list[str] = None, limit: int = 1) -> list[str]: 
             """
             Prompt the User for *limit* amount of files with provided *extensions*. Returns list of selected files.
             """
