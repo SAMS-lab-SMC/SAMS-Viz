@@ -40,6 +40,8 @@ from PyQt6.QtWidgets import (
     QSpinBox, QFrame, QCheckBox, QComboBox
 )
 
+import Modules.tqdm_web
+
 from qtrangeslider import QLabeledRangeSlider, QRangeSlider
 
 from PyQt6.QtCore import Qt
@@ -194,73 +196,115 @@ def batchtest():
     
     startTime = time.time_ns() // 1_000_000
     
-    for meshpath in files:
-        file_path = Path(meshpath)
-        stl_folder = file_path.parent
-        results_folder = stl_folder / "SAMS"
-        
-        results_folder.mkdir(parents=True, exist_ok=True)
-        result_entires = [
-            ["vertex_id", "mutated", "risk"]
-        ]
-        
-        timestamp = time.time()
-        
-        try:
-            sams_mesh = Mesh.Mesh(FilePath=meshpath)
-            fg = sams_mesh.createFacetGraph()
-            sg = fg.createSurfaceGraph(Threshold=17)
+    # Initialize the main progress bar for all selected STL files
+    batch_bar = Modules.tqdm_web.TqdmWeb(
+        desc="Batch VShift",
+        units="files",
+        min=0,
+        max=len(files)
+    )
+    
+    results_folder = None
+    timestamp = round(time.time())
+    
+    try:
+        for file_idx, meshpath in enumerate(files, start=1):
+            file_path = Path(meshpath)
+            stl_folder = file_path.parent
+            results_folder = stl_folder / "SAMS"
             
-            vertices = []
-        
-            for Vertex in sams_mesh.Vertices:
-                riskFactor = 0
-        
-                if Vertex.Concavity == Concavity.Concave or Vertex.Concavity == Concavity.Convex:
-                    riskFactor += 1
-        
-                partitionCount = len(sg.findMeshVertexPartitions(Vertex))
-                if partitionCount >= partlowercount.value() and partitionCount <= partuppercount.value():
-                    riskFactor += 1
-                elif partitionCount > partuppercount.value():
-                    riskFactor += 2
-        
-                angleSum = 0
-                angleAverage = 0
-        
-                for Edge in Vertex.Edges:
-                    angleSum += fg.FacetEdges[Edge.Id].Angle
-        
-                angleAverage = angleSum / len(Vertex.Edges)
-        
-                if (angleAverage >= lowriskangle.value()[0] and angleAverage <= lowriskangle.value()[1]):
-                    riskFactor += 1
-                elif (angleAverage > highriskangle.value()[0] and angleAverage <= highriskangle.value()[1]):
-                    riskFactor += 2
-        
-                if riskFactor >= 3:
-                    vertices.append(Vertex.Id)
-
-                result_entires.append([Vertex.Id, riskFactor > 3, riskFactor])
+            results_folder.mkdir(parents=True, exist_ok=True)
+            result_entries = [
+                ["vertex_id", "mutated", "risk"]
+            ]
+            
+            timestamp = round(time.time())
+            file_bar = None
+            
+            try:
+                sams_mesh = Mesh.Mesh(FilePath=meshpath)
+                fg = sams_mesh.createFacetGraph()
+                sg = fg.createSurfaceGraph(Threshold=17)
                 
+                total_vertices = len(sams_mesh.Vertices)
+                
+                # Spawn a subprocess progress bar for the current mesh's vertices
+                file_bar = batch_bar.spawn_subprocess(
+                    desc=f"Processing {file_path.name}",
+                    units="vertices",
+                    min=0,
+                    max=total_vertices
+                )
+                
+                vertices = []
+            
+                for v_idx, Vertex in enumerate(sams_mesh.Vertices, start=1):
+                    riskFactor = 0
+            
+                    if Vertex.Concavity == Concavity.Concave or Vertex.Concavity == Concavity.Convex:
+                        riskFactor += 1
+            
+                    partitionCount = len(sg.findMeshVertexPartitions(Vertex))
+                    if partitionCount >= partlowercount.value() and partitionCount <= partuppercount.value():
+                        riskFactor += 1
+                    elif partitionCount > partuppercount.value():
+                        riskFactor += 2
+            
+                    angleSum = 0
+                    angleAverage = 0
+            
+                    for Edge in Vertex.Edges:
+                        angleSum += fg.FacetEdges[Edge.Id].Angle
+            
+                    angleAverage = angleSum / len(Vertex.Edges)
+            
+                    if (angleAverage >= lowriskangle.value()[0] and angleAverage <= lowriskangle.value()[1]):
+                        riskFactor += 1
+                    elif (angleAverage > highriskangle.value()[0] and angleAverage <= highriskangle.value()[1]):
+                        riskFactor += 2
+            
+                    if riskFactor >= 3:
+                        vertices.append(Vertex.Id)
+
+                    result_entries.append([Vertex.Id, riskFactor > 3, riskFactor])
+                    
+                    # Step the vertex progress bar (automatically throttled by update_interval)
+                    file_bar.step(v_idx)
+                
+                # Write the per-mesh CSV once all vertices are processed
                 with open(results_folder / f"{file_path.name}-{timestamp}.csv", mode="w", newline="", encoding="utf-8") as f:
                     writer = csv.writer(f)
-                    writer.writerows(result_entires)
-                    
-            oracleEntries.append([file_path, len(vertices) > 0, len(vertices), len(sams_mesh.Vertices)])
+                    writer.writerows(result_entries)
+                        
+                oracleEntries.append([file_path, len(vertices) > 0, len(vertices), total_vertices])
+                
+                # Mark the mesh subprocess bar as finished
+                file_bar.end()
+                
+                del sg
+                del fg
+                del sams_mesh
+                
+                gc.collect()
+                
+            except Exception as e:
+                print(f"Error processing file {file_path}: {e}")
+                if file_bar is not None:
+                    file_bar.cancel()
             
-            del sg
-            del fg
-            del sams_mesh
+            # Update the overall batch progress bar after each file
+            batch_bar.step(file_idx)
             
-            gc.collect()
-            
-        except:
-            print(f"Error processing file {file_path}")
-            
-        with open(results_folder / f"Oracle-{timestamp}.csv", mode="w", newline="", encoding="utf-8") as f:
-            writer = csv.writer(f)
-            writer.writerows(oracleEntries)
+        if results_folder is not None:
+            with open(results_folder / f"Oracle-{timestamp}.csv", mode="w", newline="", encoding="utf-8") as f:
+                writer = csv.writer(f)
+                writer.writerows(oracleEntries)
+                
+        batch_bar.end()
+        
+    except Exception as e:
+        batch_bar.cancel()
+        raise e
             
     endTime = time.time_ns() // 1_000_000
     
